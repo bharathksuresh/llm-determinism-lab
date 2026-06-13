@@ -54,15 +54,23 @@ Providers to consider: RunPod / Vast.ai (cheapest, marketplace), Lambda (clean f
 ## Repo structure
 
 ```
-deterministic-llm-lab/
-├── README.md                     # this file
-├── requirements.txt
+llm-determinism-lab/
+├── README.md                     # this file — the LLM-level experiments
+├── BENCHMARK.md                  # consistency vs. optimized-matmul benchmark plan
+├── LICENSE
+├── .gitignore
+├── requirements.txt              # full deps (vllm, openai, numpy)
+├── requirements-cpu.txt          # laptop-only deps (just numpy)
 ├── scripts/
-│   ├── repro_offline.py          # CORE experiment: batch-size sensitivity, offline, no server
+│   ├── repro_offline.py          # CORE: batch-size sensitivity, offline, no server
 │   ├── bench.py                  # throughput/latency: deterministic vs not
-│   └── online_concurrency.py     # realistic: same prompt under concurrent load via the server
-└── results/                      # JSON outputs land here (created at runtime)
+│   ├── online_concurrency.py     # realistic: same prompt under concurrent load
+│   ├── benchmark.py              # orchestrator: compares configs, writes summary table
+│   └── matmul_numerics.py        # CPU-only: the numerical root causes (no GPU/LLM)
+└── results/                      # JSON + summary outputs land here (gitignored)
 ```
+
+Two ways in: the **GPU experiments** (this README + BENCHMARK.md) need a rented/local GPU and vLLM; the **CPU numerics lab** (`matmul_numerics.py`) runs on your laptop with just numpy and demonstrates the underlying causes.
 
 ---
 
@@ -196,6 +204,34 @@ Then restart the server with `VLLM_BATCH_INVARIANT=1 vllm serve ...` and re-run.
 A single screenshot/table showing: **Exp 1 → divergence at token N; Exp 2 → ALL IDENTICAL; Exp 4 → deterministic is X% slower.** That triple is the whole story: nondeterminism is real, it's removable, and removal has a measurable price.
 
 ---
+
+## CPU numerics lab (no GPU, no LLM — run this on your laptop first)
+
+`scripts/matmul_numerics.py` demonstrates the *root causes* behind everything above, using only numpy. It runs in seconds and needs no model. Install `requirements-cpu.txt` and:
+
+```bash
+python scripts/matmul_numerics.py            # all five experiments
+python scripts/matmul_numerics.py --only strassen
+```
+
+It covers: (1) **summation order** — the same numbers summed in different orders give different bits (the non-associativity at the root of it all); (2) **reduction split** — one matmul, two reduction schedules, different bits (the split-K effect on a CPU); (3) **precision sweep** — fp16 vs fp32 vs fp64 error; (4) **Strassen vs classical** — the asymptotically-faster algorithm has *worse* rounding and loses to BLAS on time; (5) **low-rank approximation** — when a matrix's spectrum decays, a rank-r factor reproduces the product to tiny error at a big FLOP saving (and does nothing for a flat/random spectrum). This is the algorithmic-approximation frontier in miniature.
+
+## Benchmark: the price of consistency
+
+See **[BENCHMARK.md](BENCHMARK.md)**. It compares the same model under "reproducibility desired" using two matmul regimes — `deterministic` (batch-invariant, fixed reduction order) vs `optimized` (stock cuBLAS with split-K and shape-adaptive tiling) — and reports self-consistency, **where the optimized output first diverges from the deterministic gold answer**, throughput, speedup, and **$ per 1M tokens**. One command:
+
+```bash
+python scripts/benchmark.py --model Qwen/Qwen3-8B --price-per-hour 0.34
+```
+
+## GPU matmul experiments (to build next)
+
+The CPU lab shows the causes; these would show them on real hardware (need torch + the GPU box). Sketches for when you have time:
+
+- **Batch-size sensitivity of a bare matmul** — `x@W` for one row vs. the same row inside a large batch; check bitwise equality. The whole LLM story distilled to a single GEMM.
+- **TF32 toggle** — flip `torch.backends.cuda.matmul.allow_tf32` and watch fp32 matmul results shift.
+- **Atomics nondeterminism** — `scatter_add` on CUDA uses `atomicAdd`; run twice for *different* bits, then `torch.use_deterministic_algorithms(True)` to stabilize. This is the genuine hardware-race nondeterminism, distinct from the batching effect.
+- **Roofline / arithmetic intensity** — measure achieved TFLOPS vs. matrix shape; tall-skinny matmuls go memory-bound, proving FLOP count isn't the predictor of wall-clock time.
 
 ## Stretch goals / extensions
 

@@ -5,3 +5,7 @@ vllm>=0.11.0
 
 # Only needed for scripts/online_concurrency.py (talks to the vLLM OpenAI-compatible server)
 openai>=1.0.0
+
+# Used by scripts/matmul_numerics.py (also pulled in by vllm). For laptop-only use of
+# the numerics lab, install requirements-cpu.txt instead (just numpy, no vllm).
+numpy>=1.24
