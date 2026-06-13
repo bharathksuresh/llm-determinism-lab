@@ -1,0 +1,30 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.ipynb_checkpoints/
+
+# virtualenvs
+.venv/
+venv/
+env/
+
+# secrets / tokens (e.g. HF_TOKEN)
+.env
+*.env
+
+# experiment outputs — keep the folder, ignore the contents
+results/*
+!results/.gitkeep
+
+# model weights / HF caches (never commit these)
+*.safetensors
+*.bin
+*.gguf
+hf_cache/
+.cache/
+
+# logs and OS cruft
+*.log
+.DS_Store
+Thumbs.db

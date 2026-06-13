@@ -1,0 +1,3 @@
+# Minimal deps for the CPU-only numerics lab (scripts/matmul_numerics.py).
+# No GPU, no vLLM needed -- runs on a laptop.
+numpy>=1.24

@@ -9,6 +9,7 @@ Run twice and compare tokens/sec:
 Overhead = (baseline_tok_s - deterministic_tok_s) / baseline_tok_s
 """
 import argparse
+import json
 import os
 import time
 
@@ -22,6 +23,7 @@ def main():
     ap.add_argument("--model", default="Qwen/Qwen3-8B")
     ap.add_argument("--num-prompts", type=int, default=64)
     ap.add_argument("--max-tokens", type=int, default=256)
+    ap.add_argument("--out", default=None, help="optional path to write JSON result")
     args = ap.parse_args()
 
     sampling = SamplingParams(temperature=0.0, max_tokens=args.max_tokens)
@@ -48,6 +50,23 @@ def main():
     print(f"total_output_tokens  = {total_tokens}")
     print(f"throughput_tok_s     = {tok_s:.1f}")
     print("==================================\n")
+
+    if args.out:
+        os.makedirs(os.path.dirname(args.out) or ".", exist_ok=True)
+        with open(args.out, "w") as f:
+            json.dump(
+                {
+                    "batch_invariant": BATCH_INVARIANT,
+                    "model": args.model,
+                    "num_prompts": args.num_prompts,
+                    "wall_time_s": dt,
+                    "total_output_tokens": total_tokens,
+                    "throughput_tok_s": tok_s,
+                },
+                f,
+                indent=2,
+            )
+        print(f"wrote {args.out}")
 
 
 if __name__ == "__main__":
