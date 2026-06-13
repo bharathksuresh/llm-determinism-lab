@@ -1,0 +1,7 @@
+# Batch invariance merged into vLLM in late 2025. Use a recent build and confirm
+# the VLLM_BATCH_INVARIANT env var is recognized (see README). Upgrade with:
+#   pip install -U vllm
+vllm>=0.11.0
+
+# Only needed for scripts/online_concurrency.py (talks to the vLLM OpenAI-compatible server)
+openai>=1.0.0
